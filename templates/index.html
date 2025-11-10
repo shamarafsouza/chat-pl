@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chat PL — Resolver Programação Linear</title>
+  <meta name="color-scheme" content="light dark" />
+  <style>
+    :root{
+      --bg:#0b0f14; --card:#121720; --text:#e8eef6; --muted:#8fa1b5;
+      --border:#1f2a3a; --accent:#6ba6ff; --accent-2:#3bd37c;
+      --bubble-user:#1b2433; --bubble-bot:#111a28; --shadow:0 10px 26px rgba(0,0,0,.35);
+    }
+    .light{
+      --bg:#f6f8fc; --card:#ffffff; --text:#132135; --muted:#5d6a7c;
+      --border:#e6ebf2; --accent:#3b6cff; --accent-2:#1aa768;
+      --bubble-user:#f4f7ff; --bubble-bot:#eef4ff; --shadow:0 10px 20px rgba(13,35,71,.08);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{
+      margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;
+      background:
+        radial-gradient(1100px 700px at 90% -10%, rgba(107,166,255,.14), transparent 60%),
+        radial-gradient(900px 600px at -10% 25%, rgba(59,108,255,.07), transparent 55%),
+        var(--bg); color:var(--text);
+    }
+    .wrap{max-width:960px;margin:24px auto;padding:0 16px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .title h1{margin:0;font-size:22px}
+    .title p{margin:0;color:var(--muted);font-size:13px}
+    .btn-theme{border:1px solid var(--border);background:var(--card);color:var(--text);padding:8px 10px;border-radius:10px;cursor:pointer}
+
+    .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+    .tabs{display:flex;gap:6px;border:1px solid var(--border);border-radius:12px;padding:4px}
+    .tab{appearance:none;border:0;background:transparent;color:var(--muted);padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    .tab.active{background:rgba(255,255,255,.06);color:var(--text)}
+    .hint{color:var(--muted);font-size:12px}
+
+    .chat{height:440px;overflow:auto;padding:14px;scroll-behavior:smooth}
+    .msg{display:flex;gap:10px;margin:10px 0;max-width:780px;align-items:flex-end}
+    .msg.user{justify-content:flex-end;margin-left:auto}
+    .avatar{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;background:var(--bubble-user);color:var(--muted);font-size:12px;flex:0 0 auto}
+    .bubble{padding:12px 14px;border-radius:14px;border:1px solid var(--border);white-space:pre-wrap;word-wrap:break-word;background:var(--bubble-bot)}
+    .user .bubble{background:var(--bubble-user)}
+    .meta{font-size:11px;color:var(--muted);margin-top:4px}
+
+    .composer{border-top:1px solid var(--border);padding:10px 12px;display:grid;gap:8px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    textarea{width:100%;min-height:120px;resize:vertical;padding:12px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--text);outline:none;font-size:15px;line-height:1.5}
+    textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(107,166,255,.25)}
+    .btn{appearance:none;border:1px solid var(--border);background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(0,0,0,.02));color:var(--text);padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:700}
+    .btn.primary{border-color:transparent;background:linear-gradient(180deg, var(--accent), #4d79ff);color:#fff}
+    .btn.ghost{background:transparent}
+    .btn.success{border-color:transparent;background:linear-gradient(180deg, var(--accent-2), #11824d);color:#fff}
+    .btn[disabled]{opacity:.6;cursor:not-allowed}
+    details{margin-top:6px;border:1px dashed var(--border);border-radius:10px;padding:10px}
+    summary{cursor:pointer;color:var(--muted)}
+    pre{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <h1>Chat PL — Resolver Programação Linear</h1>
+        <p>Fale comigo em texto simples ou cole o JSON. Sua pergunta e minha resposta aparecem como um chat.</p>
+      </div>
+      <button class="btn-theme" id="toggleTheme" title="Tema">🌙</button>
+    </header>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="Modo de entrada">
+          <button class="tab active" id="tab-nl" role="tab" aria-selected="true">Texto natural</button>
+          <button class="tab" id="tab-json" role="tab" aria-selected="false">JSON estruturado</button>
+        </div>
+        <div class="hint">Dica: <kbd>Ctrl</kbd> + <kbd>Enter</kbd> envia</div>
+      </div>
+
+      <div class="chat" id="chat" aria-live="polite" aria-label="Histórico do chat"></div>
+
+      <div class="composer">
+        <div id="panel-nl">
+          <textarea id="nl_text" placeholder="Escreva do seu jeito. Ex.: “Tenho 50 horas. Faço A e B. A dá 20 e usa 2h. B dá 35 e usa 3h. Quero ganhar o máximo.”"></textarea>
+        </div>
+        <div id="panel-json" style="display:none">
+          <textarea id="json_text" placeholder='{
+  "sense": "max",
+  "variables": ["A","B"],
+  "objective": {"A": 20, "B": 35},
+  "constraints": [
+    {"expr": {"A": 2, "B": 3}, "op": "<=", "rhs": 50}
+  ],
+  "var_bounds": {"A": [0, null], "B": [0, null]}
+}'></textarea>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="send">Enviar</button>
+          <button class="btn ghost" id="clear">Limpar chat</button>
+          <button class="btn success" id="copy">Copiar última resposta</button>
+        </div>
+        <details id="techBox" hidden>
+          <summary>Detalhes técnicos (opcional)</summary>
+          <pre id="techOut">—</pre>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function(){const r=document.documentElement,b=document.getElementById('toggleTheme'),s=localStorage.getItem('theme')||'dark';if(s==='light')r.classList.add('light');b.textContent=r.classList.contains('light')?'🌙':'☀️';b.onclick=()=>{r.classList.toggle('light');const l=r.classList.contains('light');localStorage.setItem('theme',l?'light':'dark');b.textContent=l?'🌙':'☀️';};})();
+
+    const chatEl=document.getElementById('chat');
+    const sendBtn=document.getElementById('send');
+    const clearBtn=document.getElementById('clear');
+    const copyBtn=document.getElementById('copy');
+    const tabNl=document.getElementById('tab-nl');
+    const tabJson=document.getElementById('tab-json');
+    const nlTA=document.getElementById('nl_text');
+    const jsonTA=document.getElementById('json_text');
+    const pnlNl=document.getElementById('panel-nl');
+    const pnlJson=document.getElementById('panel-json');
+    const techBox=document.getElementById('techBox');
+    const techOut=document.getElementById('techOut');
+
+    function setTab(mode){
+      if(mode==='nl'){tabNl.classList.add('active');tabNl.setAttribute('aria-selected','true');tabJson.classList.remove('active');tabJson.setAttribute('aria-selected','false');pnlNl.style.display='block';pnlJson.style.display='none';nlTA.focus();}
+      else{tabJson.classList.add('active');tabJson.setAttribute('aria-selected','true');tabNl.classList.remove('active');tabNl.setAttribute('aria-selected','false');pnlNl.style.display='none';pnlJson.style.display='block';jsonTA.focus();}
+      localStorage.setItem('mode',mode);
+    }
+    tabNl.onclick=()=>setTab('nl'); tabJson.onclick=()=>setTab('structured'); setTab(localStorage.getItem('mode')||'nl');
+
+    function escapeHtml(s){return s.replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+    function now(){return new Date().toLocaleTimeString();}
+    let lastAnswer='';
+
+    function addMsg(role, text){
+      const wrap=document.createElement('div');
+      wrap.className='msg ' + (role==='user'?'user':'bot');
+      if(role==='user'){
+        wrap.innerHTML=`<div class="bubble">${escapeHtml(text)}</div><div class="avatar">Você</div>`;
+      }else{
+        wrap.innerHTML=`<div class="avatar">PL</div><div><div class="bubble">${escapeHtml(text)}</div><div class="meta">às ${now()}</div></div>`;
+      }
+      chatEl.appendChild(wrap); chatEl.scrollTop=chatEl.scrollHeight; if(role==='bot') lastAnswer=text;
+    }
+
+    (function welcome(){ addMsg('bot','Bem-vindo! 😀 Eu resolvo problemas de produção/recursos. Pode falar comigo do seu jeito. O que você quer resolver hoje?'); })();
+
+    async function send(){
+      const mode = tabJson.classList.contains('active') ? 'structured' : 'nl';
+      let payload = {mode};
+
+      if(mode==='nl'){
+        const t = nlTA.value.trim();
+        if(!t){ alert('Digite sua pergunta.'); return; }
+        addMsg('user', t); nlTA.value=''; nlTA.style.height='120px';
+        payload.text = t;
+      } else {
+        const j = jsonTA.value.trim();
+        if(!j){ alert('Cole o JSON estruturado.'); return; }
+        addMsg('user', j);
+        try{ payload.problem = JSON.parse(j); }catch(e){ addMsg('bot','JSON inválido: '+e.message); return; }
+        jsonTA.value=''; jsonTA.style.height='120px';
+      }
+
+      const thinking=document.createElement('div');
+      thinking.className='msg bot';
+      thinking.innerHTML=`<div class="avatar">PL</div><div><div class="bubble">Processando…</div><div class="meta">às ${now()}</div></div>`;
+      chatEl.appendChild(thinking); chatEl.scrollTop=chatEl.scrollHeight;
+
+      try{
+        const resp = await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        const data = await resp.json();
+        thinking.remove();
+
+        if(!resp.ok){ addMsg('bot','Erro: '+(data.error||JSON.stringify(data))); techBox.hidden=true; return; }
+
+        const res = data.result || {};
+        const expl = res.explanation_simple || res.explanation || 'Solução encontrada.';
+        addMsg('bot', expl);
+
+        // Detalhes técnicos (opcional)
+        let tech = `Status: ${res.status ?? 'desconhecido'}\n`;
+        if(res.objective_value!=null){ tech += `Valor objetivo: ${res.objective_value}\n`; }
+        if(res.solution){ tech += `Solução:\n`; for(const [k,v] of Object.entries(res.solution)){ tech += `  ${k} = ${v}\n`; } }
+        if(res.slacks){ tech += `\nFolgas (slacks):\n`; for(const [k,v] of Object.entries(res.slacks)){ tech += `  ${k} = ${v}\n`; } }
+        if(res.shadow_prices){ tech += `\nPreços-sombra:\n`; for(const [k,v] of Object.entries(res.shadow_prices)){ tech += `  ${k} = ${v}\n`; } }
+        techOut.textContent=tech; techBox.hidden=false;
+
+      }catch(err){
+        thinking.remove(); addMsg('bot','Erro ao contatar servidor: '+err.message); techBox.hidden=true;
+      }
+    }
+
+    sendBtn.onclick=send;
+    clearBtn.onclick=()=>{ chatEl.innerHTML=''; lastAnswer=''; techBox.hidden=true; (function(){ addMsg('bot','Bem-vindo! 😀 Eu resolvo problemas de produção/recursos. Pode falar comigo do seu jeito. O que você quer resolver hoje?'); })(); };
+    copyBtn.onclick=async()=>{ try{ await navigator.clipboard.writeText(lastAnswer||''); copyBtn.textContent='Copiado!'; setTimeout(()=>copyBtn.textContent='Copiar última resposta',1200);}catch{} };
+
+    function autoResize(t){ t.style.height='auto'; t.style.height=Math.min(t.scrollHeight, 300)+'px'; }
+    [nlTA,jsonTA].forEach(t=>{ t.addEventListener('input',()=>autoResize(t)); autoResize(t); });
+  </script>
+</body>
+</html>
